@@ -1,1 +1,168 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Tiger workspace</title></head><body><h1>Tiger workspace</h1><p>网站准备中</p></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiger 任务计划</title>
+<style>
+  :root{--bg:#0f1115;--card:#1a1e27;--card2:#222836;--text:#eef1f6;--muted:#9aa4b5;--accent:#ffb02e;--accent2:#ff7a45;--ok:#3ddc97;--danger:#ff5c6c;--border:#2c3345}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:radial-gradient(900px 500px at 80% -10%,#2a2113 0,transparent 60%),var(--bg);color:var(--text);min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+  header{display:flex;align-items:center;gap:14px;margin:10px 0 6px}
+  .logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:28px}
+  h1{font-size:28px;margin:0}
+  .sub{color:var(--muted);margin:4px 0 22px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:18px}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
+  .stat b{font-size:26px;display:block}
+  .stat span{color:var(--muted);font-size:13px}
+  .bar{height:10px;background:var(--card2);border-radius:99px;overflow:hidden;margin:4px 0 22px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--ok));border-radius:99px;transition:width .4s}
+  form{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:16px;display:grid;grid-template-columns:1fr 130px 150px auto;gap:10px;margin-bottom:18px}
+  input,select{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:12px;font-size:15px;min-width:0}
+  input:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+  button{border:0;border-radius:12px;padding:12px 20px;font-size:15px;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1a1206}
+  button:active{transform:scale(.98)}
+  .filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .filters button{background:var(--card);color:var(--muted);border:1px solid var(--border);padding:8px 16px;font-weight:500}
+  .filters button.on{color:#1a1206;background:var(--accent);border-color:transparent}
+  ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  li{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+  li.done{opacity:.55}
+  li.done .title{text-decoration:line-through}
+  .check{width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);background:transparent;color:#10241a;font-size:15px;padding:0;flex:none;display:grid;place-items:center}
+  li.done .check{background:var(--ok);border-color:var(--ok)}
+  .main{flex:1;min-width:0}
+  .title{font-size:16px;word-break:break-word}
+  .meta{color:var(--muted);font-size:13px;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+  .tag{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+  .p-high{background:#3a1d22;color:#ff8b96}.p-mid{background:#3a2f16;color:#ffcf6b}.p-low{background:#17352a;color:#6fe3b4}
+  .overdue{color:var(--danger);font-weight:600}
+  .del{background:transparent;color:var(--muted);padding:6px 8px;font-size:17px}
+  .del:hover{color:var(--danger)}
+  .empty{text-align:center;color:var(--muted);padding:44px 0;border:1px dashed var(--border);border-radius:16px}
+  footer{color:var(--muted);text-align:center;font-size:13px;margin-top:30px}
+  @media(max-width:640px){form{grid-template-columns:1fr 1fr}form input[type=text]{grid-column:1/-1}form button{grid-column:1/-1}.stats{grid-template-columns:repeat(3,1fr)}.stat b{font-size:20px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🐯</div>
+    <div>
+      <h1>Tiger 任务计划</h1>
+      <div class="sub" id="today"></div>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b id="s-total">0</b><span>全部任务</span></div>
+    <div class="stat"><b id="s-open">0</b><span>待完成</span></div>
+    <div class="stat"><b id="s-done">0</b><span>已完成</span></div>
+  </div>
+  <div class="bar"><i id="progress"></i></div>
+
+  <form id="add">
+    <input type="text" id="title" placeholder="写下要做的事，回车添加…" maxlength="120" autocomplete="off">
+    <select id="priority">
+      <option value="high">🔴 高优先</option>
+      <option value="mid" selected>🟡 中优先</option>
+      <option value="low">🟢 低优先</option>
+    </select>
+    <input type="date" id="due">
+    <button type="submit">添加任务</button>
+  </form>
+
+  <div class="filters">
+    <button data-f="all" class="on">全部</button>
+    <button data-f="open">待完成</button>
+    <button data-f="done">已完成</button>
+    <button data-f="today">今天到期</button>
+  </div>
+
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden>这里还没有任务，添加第一条吧 ✨</div>
+
+  <footer>数据保存在你的浏览器本地 · 由 Tiger 部署在免费服务器上</footer>
+</div>
+
+<script>
+const KEY='tiger-tasks-v1';
+const $=id=>document.getElementById(id);
+const todayStr=new Date().toISOString().slice(0,10);
+$('today').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+$('due').value=todayStr;
+
+let tasks;
+try{tasks=JSON.parse(localStorage.getItem(KEY))||null}catch(e){tasks=null}
+if(!tasks){
+  tasks=[
+    {id:Date.now()+1,title:'体验这个任务计划网站',priority:'high',due:todayStr,done:false},
+    {id:Date.now()+2,title:'告诉 Tiger 想加什么功能',priority:'mid',due:todayStr,done:false},
+    {id:Date.now()+3,title:'免费服务器已经开通 🎉',priority:'low',due:todayStr,done:true}
+  ];
+}
+let filter='all';
+const save=()=>localStorage.setItem(KEY,JSON.stringify(tasks));
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pName={high:'高优先',mid:'中优先',low:'低优先'};
+
+function render(){
+  const done=tasks.filter(t=>t.done).length;
+  $('s-total').textContent=tasks.length;
+  $('s-open').textContent=tasks.length-done;
+  $('s-done').textContent=done;
+  $('progress').style.width=tasks.length?Math.round(done/tasks.length*100)+'%':'0%';
+
+  let show=tasks.filter(t=>{
+    if(filter==='open')return !t.done;
+    if(filter==='done')return t.done;
+    if(filter==='today')return t.due===todayStr&&!t.done;
+    return true;
+  });
+  const order={high:0,mid:1,low:2};
+  show.sort((a,b)=>(a.done-b.done)||order[a.priority]-order[b.priority]||(a.due||'9999').localeCompare(b.due||'9999'));
+
+  $('empty').hidden=show.length>0;
+  $('list').innerHTML=show.map(t=>{
+    const overdue=!t.done&&t.due&&t.due<todayStr;
+    const dueText=t.due?(t.due===todayStr?'今天到期':(overdue?'已逾期 · ':'')+t.due):'无截止日期';
+    return `<li class="${t.done?'done':''}">
+      <button class="check" data-act="toggle" data-id="${t.id}" aria-label="完成">${t.done?'✓':''}</button>
+      <div class="main">
+        <div class="title">${esc(t.title)}</div>
+        <div class="meta"><span class="tag p-${t.priority}">${pName[t.priority]}</span><span class="${overdue?'overdue':''}">📅 ${dueText}</span></div>
+      </div>
+      <button class="del" data-act="del" data-id="${t.id}" aria-label="删除">🗑</button>
+    </li>`;
+  }).join('');
+  save();
+}
+
+$('add').addEventListener('submit',e=>{
+  e.preventDefault();
+  const title=$('title').value.trim();
+  if(!title)return;
+  tasks.unshift({id:Date.now(),title,priority:$('priority').value,due:$('due').value,done:false});
+  $('title').value='';
+  render();
+});
+
+$('list').addEventListener('click',e=>{
+  const btn=e.target.closest('button');if(!btn)return;
+  const id=+btn.dataset.id;
+  if(btn.dataset.act==='toggle'){const t=tasks.find(t=>t.id===id);if(t)t.done=!t.done;}
+  if(btn.dataset.act==='del'){tasks=tasks.filter(t=>t.id!==id);}
+  render();
+});
+
+document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.filters button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');filter=b.dataset.f;render();
+}));
+
+render();
+</script>
+</body>
+</html>
