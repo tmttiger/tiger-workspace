@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tiger 接星星</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#0b1026,#1b1040 60%,#2a1454);color:#fff;min-height:100vh;overflow:hidden;user-select:none}
+  .wrap{max-width:560px;margin:0 auto;padding:18px 16px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  h1{font-size:24px;margin:0}
+  .hud{display:flex;gap:8px}
+  .pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:7px 14px;font-size:14px;font-weight:600}
+  #stage{position:relative;height:62vh;min-height:380px;margin-top:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:24px;overflow:hidden;touch-action:none}
+  .star{position:absolute;font-size:34px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 8px rgba(255,210,80,.9))}
+  .bomb{position:absolute;font-size:32px;transform:translate(-50%,-50%);pointer-events:none}
+  #tiger{position:absolute;bottom:10px;font-size:58px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+  #overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,10,28,.55);backdrop-filter:blur(3px);text-align:center;padding:20px}
+  #overlay h2{margin:0 0 8px;font-size:28px}
+  #overlay p{margin:0 0 18px;color:#cfd6ff;line-height:1.6}
+  button{border:0;border-radius:14px;padding:14px 30px;font-size:17px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#ffb02e,#ff7a45);color:#1a1206}
+  button:active{transform:scale(.97)}
+  .tip{text-align:center;color:#aab3e8;font-size:13px;margin-top:14px}
+  .pop{position:absolute;font-weight:800;color:#ffd250;pointer-events:none;animation:rise .7s ease-out forwards;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  @keyframes rise{to{transform:translateY(-46px);opacity:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🐯 Tiger 接星星</h1>
+    <div class="hud">
+      <div class="pill">⭐ <span id="score">0</span></div>
+      <div class="pill">⏱ <span id="time">30</span>s</div>
+      <div class="pill">🏆 <span id="best">0</span></div>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="tiger">🐯</div>
+    <div id="overlay">
+      <div>
+        <h2 id="ov-title">接住掉下来的星星！</h2>
+        <p id="ov-text">手指左右滑动移动 Tiger<br>⭐ +10 分 · 🌟 +30 分 · 💣 碰到扣 20 分<br>30 秒内能接多少？</p>
+        <button id="start">开始游戏</button>
+      </div>
+    </div>
+  </div>
+  <div class="tip">也可以用键盘 ← → 移动 · 由 Tiger 部署在免费服务器上</div>
+</div>
+
+<script>
+const stage=document.getElementById('stage'),tiger=document.getElementById('tiger');
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),bestEl=document.getElementById('best');
+let best=+localStorage.getItem('tiger-game-best')||0;bestEl.textContent=best;
+let playing=false,score=0,timeLeft=30,items=[],spawnTimer=null,raf=null,lastTs=0,tigerX=0.5,keys={};
+
+function placeTiger(){tiger.style.left=(tigerX*100)+'%';}
+placeTiger();
+
+function moveTo(clientX){
+  const r=stage.getBoundingClientRect();
+  tigerX=Math.min(0.94,Math.max(0.06,(clientX-r.left)/r.width));
+  placeTiger();
+}
+stage.addEventListener('pointermove',e=>{if(playing)moveTo(e.clientX);});
+stage.addEventListener('pointerdown',e=>{if(playing)moveTo(e.clientX);});
+addEventListener('keydown',e=>keys[e.key]=true);
+addEventListener('keyup',e=>keys[e.key]=false);
+
+function spawn(){
+  const roll=Math.random();
+  const type=roll<0.16?'bomb':(roll<0.30?'gold':'star');
+  const el=document.createElement('div');
+  el.className=type==='bomb'?'bomb':'star';
+  el.textContent=type==='bomb'?'💣':(type==='gold'?'🌟':'⭐');
+  const x=0.07+Math.random()*0.86;
+  el.style.left=(x*100)+'%';el.style.top='-30px';
+  stage.appendChild(el);
+  items.push({el,x,y:-30,speed:150+Math.random()*170+(30-timeLeft)*5,type});
+}
+
+function pop(x,y,text,color){
+  const el=document.createElement('div');el.className='pop';el.textContent=text;
+  if(color)el.style.color=color;
+  el.style.left=(x*100)+'%';el.style.top=y+'px';
+  stage.appendChild(el);setTimeout(()=>el.remove(),720);
+}
+
+function loop(ts){
+  if(!playing)return;
+  const dt=Math.min(0.05,(ts-lastTs)/1000||0);lastTs=ts;
+  if(keys['ArrowLeft'])tigerX=Math.max(0.06,tigerX-dt*1.4);
+  if(keys['ArrowRight'])tigerX=Math.min(0.94,tigerX+dt*1.4);
+  placeTiger();
+  const H=stage.clientHeight,catchY=H-78;
+  items=items.filter(it=>{
+    it.y+=it.speed*dt;
+    it.el.style.top=it.y+'px';
+    if(it.y>=catchY&&it.y<=catchY+52&&Math.abs(it.x-tigerX)<0.11){
+      if(it.type==='bomb'){score=Math.max(0,score-20);pop(it.x,it.y-10,'-20','#ff8b96');}
+      else{const pts=it.type==='gold'?30:10;score+=pts;pop(it.x,it.y-10,'+'+pts);}
+      scoreEl.textContent=score;it.el.remove();return false;
+    }
+    if(it.y>H+40){it.el.remove();return false;}
+    return true;
+  });
+  raf=requestAnimationFrame(loop);
+}
+
+function start(){
+  items.forEach(it=>it.el.remove());items=[];
+  score=0;timeLeft=30;scoreEl.textContent=0;timeEl.textContent=30;
+  document.getElementById('overlay').style.display='none';
+  playing=true;lastTs=performance.now();
+  spawn();
+  spawnTimer=setInterval(spawn,520);
+  const tick=setInterval(()=>{
+    timeLeft--;timeEl.textContent=Math.max(0,timeLeft);
+    if(timeLeft<=0){clearInterval(tick);end();}
+  },1000);
+  raf=requestAnimationFrame(loop);
+}
+
+function end(){
+  playing=false;clearInterval(spawnTimer);cancelAnimationFrame(raf);
+  items.forEach(it=>it.el.remove());items=[];
+  const isBest=score>best;
+  if(isBest){best=score;localStorage.setItem('tiger-game-best',best);bestEl.textContent=best;}
+  document.getElementById('ov-title').textContent=isBest?'🎉 新纪录！':'时间到！';
+  document.getElementById('ov-text').innerHTML=`你接到了 <b style="font-size:22px">${score}</b> 分<br>最高纪录 ${best} 分`;
+  document.getElementById('start').textContent='再来一局';
+  document.getElementById('overlay').style.display='grid';
+}
+
+document.getElementById('start').addEventListener('click',start);
+</script>
+</body>
+</html>
